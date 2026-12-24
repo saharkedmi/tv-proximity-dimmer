@@ -1,6 +1,6 @@
 # חיישן קרבה לטלוויזיה - ESP32-C3 SuperMini + HC-SR04, on the Switch dock's USB port.
 # Measures the distance from the TV wall to whoever stands in front of it. When someone is
-# closer than the threshold for a couple of seconds, "קרוב מדי לטלוויזיה" turns on and Home
+# closer than the threshold for half a second, "קרוב מדי לטלוויזיה" turns on and Home
 # Assistant dims the TV (see ha/automation.yaml). The board only senses; all TV control is in HA.
 #
 # Wiring (see README.md):
@@ -40,12 +40,13 @@ wifi:
 captive_portal:
 
 sensor:
+  # Fast internal reading: this is what decides "too close".
   - platform: ultrasonic
     id: distance_raw
-    name: "מרחק מהטלוויזיה"
+    internal: true
     trigger_pin: GPIO4
     echo_pin: GPIO5
-    update_interval: 250ms
+    update_interval: 100ms
     timeout: 3.0m        # nothing within 3 m reads as NaN (HC-SR04 is reliable to ~3 m)
     pulse_time: 10us
     unit_of_measurement: cm
@@ -54,8 +55,16 @@ sensor:
       - multiply: 100    # m -> cm
       - median:          # drop single bad echoes (curtains, a passing hand)
           window_size: 5
-          send_every: 2
-      - throttle_average: 1s   # what HA records: one value per second, not four
+          send_every: 1
+
+  # What Home Assistant shows and records: two values per second.
+  - platform: copy
+    source_id: distance_raw
+    name: "מרחק מהטלוויזיה"
+    icon: mdi:arrow-expand-vertical
+    state_class: measurement
+    filters:
+      - throttle_average: 500ms
 
   - platform: wifi_signal
     name: "WiFi signal"
@@ -81,13 +90,15 @@ binary_sensor:
     name: "קרוב מדי לטלוויזיה"
     device_class: occupancy
     # NaN (nothing in range) counts as "not close".
+    # Once on, it takes 10 cm more than the threshold to turn off, so standing right on the
+    # line does not make the picture flicker.
     lambda: |-
       float d = id(distance_raw).state;
       if (isnan(d)) return false;
-      return d < id(threshold_cm).state;
+      return d < id(threshold_cm).state + (id(too_close).state ? 10.0f : 0.0f);
     filters:
-      - delayed_on: 2s    # walking past the TV does not dim it
-      - delayed_off: 4s   # stepping back restores it a moment later
+      - delayed_on: 200ms
+      - delayed_off: 600ms   # rides out a few missed echoes from soft clothes
     on_press:
       - output.turn_on: led_out
     on_release:

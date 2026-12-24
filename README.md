@@ -1,8 +1,8 @@
 # TV Proximity Dimmer
 
 A small ultrasonic sensor pod that clips onto a docked Nintendo Switch, like a laptop webcam on a
-monitor. When someone stands closer to the TV than a set distance (100 cm by default) for 2 seconds,
-Home Assistant dims the TV. When they step back for 4 seconds, the brightness comes back.
+monitor. When someone stands closer to the TV than a set distance (100 cm by default),
+Home Assistant dims the TV within about half a second. When they step back, the picture returns in about a second.
 
 **Hardware:** ESP32-C3 SuperMini + HC-SR04, powered from the Switch dock's USB port.
 **Software:** ESPHome firmware + a Home Assistant script/automation that dims an Android TV over ADB.
@@ -14,8 +14,7 @@ Home Assistant dims the TV. When they step back for 4 seconds, the brightness co
   <img src="docs/dimming.gif" width="420" alt="Simulation: a child walks up to the TV, the screen dims, then comes back">
 </p>
 
-> **Status:** the sensor, the firmware and the dimming work end to end on a real TV (TCL 75C7K). The enclosure
-> is **not printed yet.** See
+> **Status:** printed, mounted on the Switch under a real TV (TCL 75C7K) and dimming it. See
 > [What is verified and what isn't](#what-is-verified-and-what-isnt) before you build one.
 
 ---
@@ -42,17 +41,17 @@ Home Assistant dims the TV. When they step back for 4 seconds, the brightness co
 
 ```
  person ──(ultrasound)──> HC-SR04 ──> ESP32-C3 (ESPHome)
-                                         │  distance, every 250 ms
+                                         │  distance, every 100 ms
                                          │  median of 5, then 1 value/s to HA
                                          │  "too close" = distance < threshold
-                                         │      on after 2 s, off after 4 s
+                                         │      on after 0.2 s, off after 0.6 s
                                          ▼
                                    Home Assistant
                                          │  only while the TV is on
                                          ▼
                         Android TV integration (ADB)
-                 service call tcl_tv_display 100 … 0        ← dim
-                 service call tcl_tv_display 100 … <saved>  ← restore
+                 backlight, contrast, brightness → 0        ← dim
+                 the three saved levels                     ← restore
 ```
 
 The board only senses. All TV control lives in Home Assistant, so the threshold, the timing and the
@@ -133,9 +132,9 @@ What it exposes:
 
 | Entity | Type | What |
 |---|---|---|
-| `מרחק מהטלוויזיה` (distance) | sensor, cm | HC-SR04 every 250 ms, ×100 to cm, median of 5 (sent every 2), averaged to 1 value per second. Timeout 3 m; nothing in range reads as unknown |
+| `מרחק מהטלוויזיה` (distance) | sensor, cm | HC-SR04 every 100 ms, ×100 to cm, median of 5. The board decides on that fast reading; HA gets 2 averaged values per second. Timeout 3 m; nothing in range reads as unknown |
 | `סף קרבה` (threshold) | number, 40–250 cm, step 5 | default 100 cm, survives restarts, adjustable from HA |
-| `קרוב מדי לטלוויזיה` (too close) | binary sensor, occupancy | `distance < threshold`; `delayed_on: 2s`, `delayed_off: 4s`. Drives the blue LED |
+| `קרוב מדי לטלוויזיה` (too close) | binary sensor, occupancy | `distance < threshold`, and 10 cm more than that to turn off; `delayed_on: 200ms`, `delayed_off: 600ms`. Drives the blue LED |
 | WiFi signal | sensor | every 60 s |
 | Restart | button | diagnostic |
 
@@ -146,12 +145,13 @@ board opens a fallback AP called `TV-Proximity-Setup` with a captive portal.
 
 `ha/tv-proximity-ha.yaml` contains:
 
-- **`script.tv_dim_close`**: reads the TV's current backlight over ADB, stores it in
-  `input_text.tv_backlight_before`, then sets the backlight to 0 without saving it on the TV.
-- **`script.tv_dim_restore`**: puts the stored level back, only if the screen is still dimmed.
-- **`input_text.tv_backlight_before`**: remembers the backlight level from before dimming.
+- **`script.tv_dim_close`**: one ADB command that saves the current backlight, contrast and brightness in a
+  small file on the TV, then sets all three to 0.
+- **`script.tv_dim_restore`**: puts the saved levels back and deletes the file. Does nothing if the screen is
+  not dimmed.
 - **Automation "טלוויזיה - עמעום כשעומדים קרוב"**: too-close turning `on` dims, turning `off` restores,
-  and so does the sensor dropping off the network for a minute. It runs only while the TV is on.
+  and so does the sensor dropping off the network for 10 seconds. It runs only while the TV is on. When the TV
+  turns on, it renews the ADB connection and undoes a dim left over from before.
 
 ### How the dimming works on TCL
 
@@ -159,9 +159,20 @@ Android's `screen_brightness` and the `picture_backlight` / `backlight_level` se
 this TV, but the picture does not change. The real backlight sits behind TCL's own display service:
 
 ```
-service call tcl_tv_display 101                          read the level (hex, second word)
-service call tcl_tv_display 100 i32 0 i32 LEVEL i32 0    set it, 0-100, without saving
+service call tcl_tv_display 101                                backlight, read (hex, second word)
+service call tcl_tv_display 100 i32 0 i32 LEVEL i32 0          backlight, set
+service call tcl_tv_display 32 i32 0                           contrast, read
+service call tcl_tv_display 31 i32 0 i32 0 i32 LEVEL i32 0     contrast, set
+service call tcl_tv_display 30 i32 0                           brightness, read
+service call tcl_tv_display 29 i32 0 i32 0 i32 LEVEL i32 0     brightness, set
 ```
+
+Backlight 0 alone is a weak dim: the panel keeps a minimum light output, so contrast and brightness go to 0
+as well. The last `0` means "apply without saving", but with the TV's light sensor on, the TV itself saves the
+backlight level anyway. That is why the dim is always undone, also after a power cycle.
+
+**Speed:** the scripts use the ADB integration's `remote` entity (about 0.1 s per command). The same command
+through `androidtv.adb_command` blocks for about 2.7 s, because the media player refreshes itself after it.
 
 These numbers were read from `com.tcl.tv.display.jar` on a TCL 75C7K (Android 14). **Check them on any other
 model, and again after a TV firmware update:** a wrong number calls a different display function. For other
@@ -245,8 +256,8 @@ its top edge** and set `console_t` to match.
 <p align="center"><img src="docs/hinge.gif" width="480" alt="The leg swinging on its hinge from 0 to 90 degrees"></p>
 
 **Try it scene.** A simulation of the pod on a docked Switch on a TV sideboard in a living room. A
-child walks up to the TV; about 2 s after he comes inside the 100 cm limit the screen dims, and it
-comes back 4 s after he steps away. The sensor is modelled as seeing 3 m in a 15° beam.
+child walks up to the TV; after he comes inside the 100 cm limit the screen dims, and it comes back
+after he steps away (the clip still shows the first version's slower timing). The sensor is modelled as seeing 3 m in a 15° beam.
 
 ![Try it frames](docs/try-it-strip.png)
 
@@ -269,12 +280,12 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 | Enclosure builds as clean solids; parts don't collide | ✅ checked in CAD |
 | Hinge swings −2° to 90° without hitting anything | ✅ checked in CAD |
 | Leg clears the dock's back wall | ✅ in the simulation, **with guessed dock sizes** |
-| Snap fit of the lid, hinge friction, grille glue gap | ⚠️ sized by hand, **not printed yet** |
+| Snap fit of the lid, hinge friction, grille glue gap | ✅ printed and mounted on the Switch |
 | Console thickness 14 mm | ⚠️ **a guess: measure yours** |
 | Firmware compiles and runs on the C3 | ✅ ESPHome 2026.12.2, flashed over USB |
 | Distance readings | ✅ steady against a wall at about 206 cm (within ~1 cm). Distance not checked against a tape measure yet |
-| Too-close logic: on after 2 s, off after 4 s | ✅ on the board, by moving the threshold past the measured distance |
-| Detecting a real person in front of the TV | ⚠️ not tested yet |
+| Reaction time from the board's report to the TV | ✅ 0.1-0.2 s both ways, measured on the TV |
+| Detecting a real person in front of the TV | ✅ from about 35 cm to 2.6 m |
 | HA dims and restores the real TV | ✅ TCL 75C7K, from the live sensor, by moving the threshold |
 | Dock USB powered while the Switch sleeps | ❌ not verified |
 
@@ -284,5 +295,5 @@ Have someone qualified check the design before it's used.
 
 - **Threshold:** change *סף קרבה* in Home Assistant (40–250 cm). No re-flash needed.
 - **Timing:** `delayed_on` / `delayed_off` in the firmware's binary sensor.
-- **Dim level:** the middle number of the `100 i32 0 i32 0 i32 0` command in `script.tv_dim_close` (0-100).
+- **Dim level:** the three `0` levels in the second half of the command in `script.tv_dim_close`.
 - **Fit:** `console_t`, `gap`, `lip_drop`, `leg_len` in the design's parameters.
