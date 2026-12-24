@@ -70,7 +70,8 @@ automation:
     mode: queued
     max: 10
     triggers:
-      - {trigger: state, entity_id: binary_sensor.tv_proximity_too_close, to: "on", id: close}
+      # 5 seconds in a row, so walking past the TV does not dim it. Stepping back restores at once.
+      - {trigger: state, entity_id: binary_sensor.tv_proximity_too_close, to: "on", for: {seconds: 5}, id: close}
       - {trigger: state, entity_id: binary_sensor.tv_proximity_too_close, to: "off", id: away}
       - {trigger: state, entity_id: binary_sensor.tv_proximity_too_close, to: unavailable, for: {seconds: 10}, id: away}
       # TV just turned on: renew the ADB connection and undo a dim left from before it was turned off.

@@ -1,8 +1,8 @@
 # TV Proximity Dimmer
 
 A small ultrasonic sensor pod that clips onto a docked Nintendo Switch, like a laptop webcam on a
-monitor. When someone stands closer to the TV than a set distance (100 cm by default),
-Home Assistant dims the TV within about half a second. When they step back, the picture returns in about a second.
+monitor. When someone stands closer to the TV than a set distance (100 cm by default)
+for 5 seconds, Home Assistant dims the TV. When they step back, the picture returns in about a second.
 
 **Hardware:** ESP32-C3 SuperMini + HC-SR04, powered from the Switch dock's USB port.
 **Software:** ESPHome firmware + a Home Assistant script/automation that dims an Android TV over ADB.
@@ -294,6 +294,7 @@ Have someone qualified check the design before it's used.
 ## Tuning
 
 - **Threshold:** change *סף קרבה* in Home Assistant (40–250 cm). No re-flash needed.
-- **Timing:** `delayed_on` / `delayed_off` in the firmware's binary sensor.
+- **Timing:** `for: 5` seconds on the `close` trigger of the automation (walking past does not dim); `delayed_on` /
+  `delayed_off` in the firmware's binary sensor smooth the reading itself.
 - **Dim level:** the three `0` levels in the second half of the command in `script.tv_dim_close`.
 - **Fit:** `console_t`, `gap`, `lip_drop`, `leg_len` in the design's parameters.
