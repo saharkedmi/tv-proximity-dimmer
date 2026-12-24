@@ -1,0 +1,78 @@
+# Home Assistant side of the TV proximity dimmer.
+# Paste the scripts into scripts.yaml and the automation into automations.yaml (or create them in the UI).
+#
+# The dim/restore method is NOT verified yet on the TCL 75C7K (see README "Dimming the TV").
+# Both scripts go through the Android TV (ADB) integration: media_player.family_room_tv_adb is a
+# placeholder name for the entity that integration will create.
+
+script:
+  tv_dim_close:
+    alias: "טלוויזיה - עמעום (מישהו קרוב)"
+    mode: single
+    sequence:
+      # Remember the current value so restore puts back exactly what the family had.
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.family_room_tv_adb
+        data:
+          command: "settings get system screen_brightness"
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.tv_brightness_before
+        data:
+          value: "{{ state_attr('media_player.family_room_tv_adb', 'adb_response') | default('', true) | trim }}"
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.family_room_tv_adb
+        data:
+          command: "settings put system screen_brightness 10"
+
+  tv_dim_restore:
+    alias: "טלוויזיה - החזרת בהירות"
+    mode: single
+    sequence:
+      - variables:
+          before: "{{ states('input_text.tv_brightness_before') }}"
+      - action: androidtv.adb_command
+        target:
+          entity_id: media_player.family_room_tv_adb
+        data:
+          command: "settings put system screen_brightness {{ before if before | int(-1) >= 0 else 255 }}"
+
+input_text:
+  tv_brightness_before:
+    name: "בהירות טלוויזיה לפני עמעום"
+    max: 8
+
+automation:
+  - id: "1797000000003"
+    alias: "טלוויזיה - עמעום כשעומדים קרוב"
+    description: >-
+      חיישן הקרבה (ESP32-C3 + HC-SR04 על תחנת העגינה) מזהה מישהו קרוב מהסף שנקבע במכשיר
+      למשך 2 שניות: המסך מתעמעם. מתרחקים ל-4 שניות: הבהירות חוזרת.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.tv_proximity_qrvb_mdy_ltlvvyzyh   # rename to the real entity id after adoption
+        to: "on"
+        id: close
+      - trigger: state
+        entity_id: binary_sensor.tv_proximity_qrvb_mdy_ltlvvyzyh
+        to: "off"
+        id: away
+    conditions:
+      - condition: state
+        entity_id: media_player.family_room_tv_tcl
+        state: ["on", "playing", "paused", "idle"]
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: close
+            sequence:
+              - action: script.tv_dim_close
+          - conditions:
+              - condition: trigger
+                id: away
+            sequence:
+              - action: script.tv_dim_restore

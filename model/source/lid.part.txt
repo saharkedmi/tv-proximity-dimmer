@@ -1,0 +1,55 @@
+partdown 2
+part "Back lid" {
+  material "PETG"
+  color "#d6d1c9"
+  made by print(walls: 3, infill: 30)
+  or made by print(walls: 3, infill: 30), material "PLA"
+  or made by injection_mold, material "ABS"
+
+  use pod = part("body.part")
+  let zc = pod.gap + 15
+  // C3 board's lower edge
+  let zb = zc - 9
+  // why: 0.15 mm a side inside the pod's 52 x 26 opening
+  param lid_gap: length = 0.15 in 0.1..0.3 "Clearance round the lid"
+  param snap_h: length = 0.5 in 0.3..0.6 "Snap ridge height past the lid edge"
+
+  sketch plate_plan on xz(-23) {
+    plate = rect(52 - 2 * lid_gap, 26 - 2 * lid_gap, center: [0, zc], corner: 6 - lid_gap)
+  }
+  plate = extrude(plate_plan, 2)
+
+  let edge_top = zc + 13 - lid_gap
+  let edge_bot = zc - 13 + lid_gap
+  sketch snap_plan on yz(-14) {
+    top_ridge = polygon([[21.7, edge_top - 0.3], [22.3, edge_top - 0.3], [22.3, edge_top + snap_h], [21.7, edge_top]])
+    bottom_ridge = polygon([[21.7, edge_bot + 0.3], [21.7, edge_bot], [22.3, edge_bot - snap_h], [22.3, edge_bot + 0.3]])
+  }
+  ridges = extrude(snap_plan, 28)
+
+  // channels the ESP32-C3 SuperMini slides into from the left
+  sketch rail_plan on yz(3) {
+    low_floor = rect(4.2, 1.3, center: [19.1, zb - 0.85])
+    low_front = rect(0.7, 2.1, center: [17.35, zb - 0.45])
+    low_back = rect(1.5, 3, center: [20.45, zb])
+    high_floor = rect(4.2, 1.3, center: [19.1, zb + 18.85])
+    high_front = rect(0.7, 2.1, center: [17.35, zb + 18.45])
+    high_back = rect(1.5, 3, center: [20.45, zb + 18])
+  }
+  rails = extrude(rail_plan, 21)
+
+  // why: these fingers press the HC-SR04 board onto the pod's stops
+  sketch finger_plan on xz(-21.2) {
+    fingers = rect(5, 2, center: [20.5, zc - 10.5]) + rect(5, 2, center: [-20.5, zc - 10.5]) + rect(5, 2, center: [20.5, zc + 10.5]) + rect(5, 2, center: [-20.5, zc + 10.5])
+  }
+  fingers = extrude(finger_plan, 10.4)
+
+  // a fingernail slot to pry the lid out
+  sketch pry_plan on plate.start {
+    pry = rect(8, 1.6, center: [0, edge_bot + 0.8])
+  }
+  pry_slot = cut(pry_plan, depth: 1)
+
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(plate.start, at: [0, zc])
+}

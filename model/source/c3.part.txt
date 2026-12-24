@@ -1,0 +1,28 @@
+partdown 2
+part "ESP32-C3 SuperMini" {
+  bought
+  designation "ESP32-C3 SuperMini board, 22.5 x 18 mm, USB-C"
+  material "FR4" (density: 0.00185 g/mm3)
+  mass 2 g
+  color "#2a2c30"
+
+  use pod = part("body.part")
+  let zc = pod.gap + 15
+  // rough: board drawn plain, USB-C socket and chip only
+  sketch pcb_plan on xz(-19.5) {
+    board = rect(22.5, 18, center: [13.75, zc])
+  }
+  pcb = extrude(pcb_plan, 1.6)
+  sketch usb_plan on xz(-17.9) {
+    socket = rect(7.3, 8.9, center: [22.15, zc], corner: 1.5)
+  }
+  usb = extrude(usb_plan, 3.2)
+  sketch chip_plan on xz(-17.9) {
+    chip = rect(5, 5, center: [11, zc])
+  }
+  chip = extrude(chip_plan, 0.9)
+  color usb.sides "#b9bdc2"
+  color usb.end "#b9bdc2"
+  color chip.end "#111111"
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

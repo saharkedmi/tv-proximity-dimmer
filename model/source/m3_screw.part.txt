@@ -1,0 +1,21 @@
+partdown 2
+part "Hinge screw" {
+  bought
+  designation "ISO 4762 M3 x {length}"
+  material "304 stainless"
+  color "#9ea3a8"
+
+  use pod = part("body.part")
+  let axis_y = pod.console_t + 5
+  let axis_z = pod.gap - 6
+  param length: length = 25 in 20..30 "Screw length"
+  sketch head_plan on yz(-13.5) {
+    head = circle(d: 5.5, center: [axis_y, axis_z]) - move(ngon(6, across: 2.5), by: [axis_y, axis_z])
+  }
+  head = extrude(head_plan, 3)
+  sketch shank_plan on yz(-10.5) {
+    shank = circle(d: 3, center: [axis_y, axis_z])
+  }
+  shank = extrude(shank_plan, length)
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

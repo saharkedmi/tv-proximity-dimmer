@@ -1,0 +1,20 @@
+partdown 2
+part "Grille ring" {
+  material "PETG"
+  color "#4a4643"
+  made by print(walls: 2, infill: 100) then glue
+  or made by print(walls: 2, infill: 100) then glue, material "PLA"
+  or made by laser then glue, material "Acrylic" (density: 0.00119 g/mm3)
+
+  use pod = part("body.part")
+  let zc = pod.gap + 15
+  // why: 0.2 mm a side inside the pod's 50 x 22 recess, for glue
+  param plate_t: length = 1.2 in 0.8..2 "Plate thickness"
+
+  sketch plate_plan on xz(1.8) {
+    ring = rect(49.6, 21.6, center: [0, zc], corner: 10.7) - circle(d: 16.6, center: [-13, zc]) - circle(d: 16.6, center: [13, zc])
+  }
+  plate = extrude(plate_plan, plate_t)
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(plate.end, at: [0, zc])
+}

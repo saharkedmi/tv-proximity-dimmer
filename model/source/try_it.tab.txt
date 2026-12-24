@@ -1,0 +1,43 @@
+{"title": "Try it", "show": "world", "format": "3.154", "physics": 8, "result": "simulated",
+ "let": {"top": "-102 - 23"},
+ "floor": {"material": "floorboards", "z": "top - 650"},
+ "place": {"sky": "evening", "walls": {"x": [-2600, 2600], "y": [-4300, 430], "high": 2600, "material": "plaster", "color": "#e4ded3"}},
+ "design": {"fixed": true},
+ "joints": {"swing": {"friction": "0.05 N·m", "start": 90, "sound": "plain"}},
+ "props": {
+  "stand": {"model": "sideboard", "at": [0, 430, "top - 650"], "material": "walnut", "fixed": true},
+  "console": {"fixed": true, "at": [0, "pod.console_t / 2", -51], "shapes": [
+    {"box": [173, "pod.console_t", 102], "round": 4, "color": "#202024"},
+    {"box": [158, 0.6, 88], "at": [0, "-pod.console_t / 2 - 0.2", 0], "finish": "glass", "color": "#0c0c10"}]},
+  "dock": {"fixed": true, "at": [0, 0, "top"], "shapes": [
+    {"box": [173, 20, 52], "at": [0, -11, 26], "round": 4, "color": "#2b2b2e"},
+    {"box": [173, 20, 89], "at": [0, "pod.console_t + 11", 44.5], "round": 4, "color": "#2b2b2e"},
+    {"box": [173, "pod.console_t + 2", 23], "at": [0, "pod.console_t / 2", 11.5], "color": "#2b2b2e"}]},
+  "tv": {"fixed": true, "at": [0, 375, "top + 790"], "shapes": [
+    {"box": [1670, 40, 960], "round": 6, "color": "#141416"}]},
+  "screen": {"fixed": true, "at": [0, 354, "top + 795"], "shapes": [
+    {"box": [1640, 2, 925], "finish": "glow", "color": "#7fb4e8"}]},
+  "pad": {"model": "game_controller", "at": [430, 200, "top"], "turn": [0, 0, 15]},
+  "plant": {"model": "desk_plant", "at": [-600, 260, "top"]},
+  "lamp": {"model": "floor_lamp", "at": [-1650, 150, "top - 650"]},
+  "fig": {"model": "monstera", "at": [1600, 150, "top - 650"]},
+  "rug": {"model": "rug", "at": [0, -1900, "top - 650"]},
+  "sofa": {"model": "sofa", "at": [0, -3500, "top - 650"], "turn": [0, 0, 180]},
+  "shelf": {"model": "bookcase", "at": [-2600, -1000, "top - 650"], "turn": [0, 0, 90]}},
+ "actors": {"kid": {"model": "boy", "at": [700, -2700, "top - 650"], "facing": 110}},
+ "grips": {"leg": {"kind": "pinch", "at": [0, "pod.console_t + 5", -36], "from": [0, 1, 0], "thumb": [1, 0, 0]}},
+ "sliders": [{"name": "Too close", "id": "limit", "range": ["40 cm", "250 cm"], "value": "100 cm", "step": "10 cm", "shownAs": "length (cm)", "on": "pod"}],
+ "electronics": {
+  "sensors": {"gap": {"distance": ["design", 0, "pod.ymin - 1", "pod.gap + 15"], "toward": [0, -1, 0], "beam": 15, "reach": 3000}},
+  "loop": {"near": "gap < limit",
+   "dim": "if(dim, since(near) < 4 s, held(near) > 2 s)"},
+  "outputs": [{"change": "screen", "when": "dim", "glow": 0.15, "color": "#2a3346"}]},
+ "camera": {"from": [145, 10], "at": ["design", 0, 10, -15], "span": 320},
+ "scenes": [
+  {"title": "Too close", "seconds": 22, "inputs": ["13 mm <= pod.console_t <= 15 mm"],
+   "readouts": [{"name": "Distance", "signal": "gap", "shownAs": "length (cm)"}],
+   "steps": [
+    {"t": 0.6, "for": 1.4, "drive": "swing", "to": 0, "grip": "leg", "most": "5 N"},
+    {"t": 2.6, "for": 2.2, "camera": {"from": [28, 7], "at": [0, -1300, "top + 300"], "span": 4600}},
+    {"t": 5, "for": 3.5, "actor": "kid", "to": [0, -550, "top - 650"], "facing": 90, "button": "Walk up to the TV"},
+    {"t": 13, "for": 3.5, "actor": "kid", "to": [700, -2700, "top - 650"], "facing": -90, "button": "Step back"}]}]}

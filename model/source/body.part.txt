@@ -1,0 +1,84 @@
+partdown 2
+part "Sensor pod" {
+  material "PETG"
+  color "#d6d1c9"
+  made by print(walls: 3, infill: 25)
+  or made by print(walls: 3, infill: 25), material "PLA"
+  or made by injection_mold, material "ABS"
+
+  // rough: Switch top edge measured as about 14 mm; set it to your console
+  param console_t: length = 14 in 12..16 "Console thickness at the top edge"
+  // why: keeps the console's top exhaust vent open under the pod
+  param gap: length = 5 in 3..8 "Air gap over the top vent"
+  param lip_drop: length = 6 in 3..10 "Front lip drop over the screen bezel"
+  param corner_r: length = 8 in 5..12 "Pod corner radius"
+
+  let pod_w = 56
+  let pod_h = 30
+  let front = -3
+  let back = 23
+  let wall = 2
+  // eye centre height
+  let zc = gap + pod_h / 2
+  let axis_y = console_t + 5
+  let axis_z = gap - 6
+  let eye_x = 13
+  let eye_d = 16.6
+
+  sketch pod_plan on xz(-back) {
+    outline = rect(pod_w, pod_h, center: [0, zc], corner: corner_r)
+  }
+  pod = extrude(pod_plan, back - front)
+  soft_front = fillet(edges(pod.end, pod.sides), 2)
+  hollow = shell(open: pod.start, wall: wall, except: [[pod.end, 3]])
+
+  // the two cans of the HC-SR04 pass through these, tips flush with the front
+  eyes = hole(pod.end, at: [[-eye_x, zc], [eye_x, zc]], d: eye_d)
+  sketch grille_seat on pod.end {
+    seat = rect(50, 22, center: [0, zc], corner: 10.9)
+  }
+  grille_recess = cut(grille_seat, depth: 1.2)
+
+  // stops the sensor board 12 mm behind the front face
+  sketch stop_plan on xz(-9) {
+    stops = rect(4.8, 16, center: [23.9, zc]) + rect(4.8, 16, center: [-23.9, zc])
+  }
+  board_stops = extrude(stop_plan, 9.3)
+
+  // front lip hangs over the screen bezel, flush with the face
+  sketch lip_plan on xz(0.1) {
+    lip = rect(22, lip_drop + gap + 1.5, center: [0, (gap + 1.5 - lip_drop) / 2], corner: 2.5)
+  }
+  front_lip = extrude(lip_plan, 2.9)
+  // why: only this strip touches the console, so the vent behind it stays open
+  sketch rest_plan on xz(-4) {
+    rest = rect(22, gap + 1, center: [0, (gap + 1) / 2])
+  }
+  front_rest = extrude(rest_plan, 4.3)
+
+  // hinge knuckles behind the console's back face
+  // why: 0.15 mm each side of the 8 mm leg, so the nyloc can pinch it for friction
+  sketch knuckle_plan on yz(4.15) {
+    knuckle = circle(r: 4, center: [axis_y, axis_z]) + rect(8, gap + 1 - axis_z, center: [axis_y, (axis_z + gap + 1) / 2])
+  }
+  right_knuckle = extrude(knuckle_plan, 6.35)
+  left_knuckle = mirror(right_knuckle, across: yz)
+  frame pin_line = place(origin: [12, axis_y, axis_z], z: [1, 0, 0], x: [0, 1, 0])
+  pin_hole = hole(pin_line, at: [0, 0], d: 3.3)
+
+  // USB-C plug enters the C3 through the right wall
+  sketch usb_plan on pod.right {
+    usb = rect(7.5, 12.5, center: [16.3, zc], corner: 3)
+  }
+  usb_port = cut(usb_plan, depth: 2.5)
+
+  // why: the lid's ridges click into this groove
+  sketch snap_plan on xz(-21.6) {
+    snap = rect(30, pod_h - 2 * wall + 1, center: [0, zc])
+  }
+  snap_groove = cut(snap_plan, depth: 0.8)
+
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame hinge = place(origin: [0, axis_y, axis_z], z: [1, 0, 0], x: [0, 0, -1])
+  frame print_bed = place(pod.end, at: [0, zc])
+}

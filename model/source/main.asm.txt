@@ -1,0 +1,26 @@
+partdown 2
+assembly "TV proximity sensor clip for Switch" {
+  use pod = part("body.part")
+  use grille = part("grille.part")
+  use lid = part("lid.part")
+  use sensor = part("hc_sr04.part")
+  use board = part("c3.part")
+  use leg = part("leg.part")
+  use pin = part("m3_screw.part")
+  use nut = part("m3_nut.part")
+  use bumper = part("bumper.part")
+
+  joint grille_glued = fixed(pod.home, grille.home, same_way: true)
+  joint lid_clipped = fixed(pod.home, lid.home, same_way: true)
+  joint sensor_seated = fixed(pod.home, sensor.home, same_way: true)
+  joint board_slid = fixed(pod.home, board.home, same_way: true)
+  joint pin_in = fixed(pod.home, pin.home, same_way: true)
+  joint nut_on = fixed(pod.home, nut.home, same_way: true)
+  // why: 0 deg is upright, bumper on the console's back; positive folds it back
+  joint swing = revolute(pod.hinge, leg.hinge, same_way: true, limit: -2..90 deg, at: 0 deg)
+  joint bumper_stuck = fixed(leg.hinge, bumper.hinge, same_way: true)
+  fit threads = threaded(pin, nut)
+  pose folded = [swing: 90 deg]
+
+  check no_collisions()
+}

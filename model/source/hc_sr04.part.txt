@@ -1,0 +1,30 @@
+partdown 2
+part "HC-SR04 ultrasonic sensor" {
+  bought
+  designation "HC-SR04 ultrasonic module, 45 x 20 mm"
+  material "FR4" (density: 0.00185 g/mm3)
+  mass 8.5 g
+  color "#c4c8cc"
+
+  use pod = part("body.part")
+  let zc = pod.gap + 15
+  // rough: board drawn plain; header pins bent back 90° with wires soldered on
+  sketch pcb_plan on xz(-10.6) {
+    board = rect(45, 20, center: [0, zc])
+  }
+  pcb = extrude(pcb_plan, 1.6)
+  sketch can_plan on xz(-9) {
+    cans = circle(d: 16, center: [-13, zc]) + circle(d: 16, center: [13, zc])
+  }
+  cans = extrude(can_plan, 12)
+  sketch header_plan on xz(-16.5) {
+    header = rect(10.2, 2.5, center: [0, zc - 8.75])
+  }
+  header = extrude(header_plan, 5.9)
+  color pcb.sides "#1d5aa6"
+  color pcb.start "#1d5aa6"
+  color pcb.end "#1d5aa6"
+  color cans.end "#8d9399"
+  color header.sides "#222222"
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

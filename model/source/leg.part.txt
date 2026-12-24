@@ -1,0 +1,28 @@
+partdown 2
+part "Leg" {
+  material "PETG"
+  color "#cfcac2"
+  made by print(walls: 4, infill: 40)
+  or made by print(walls: 4, infill: 40), material "PLA"
+  or made by machine, material "6061-T6"
+
+  use pod = part("body.part")
+  let axis_y = pod.console_t + 5
+  let axis_z = pod.gap - 6
+  // why: the dock's back wall stands about 36 mm below the console's top, so the foot must end above it
+  param leg_len: length = 28 in 15..60 "Leg reach below the hinge"
+  // why: the bumper's face lands on the console's back face with the leg upright
+  param bumper_t: length = 2.5 in 1.5..4 "Bumper thickness"
+
+  let arm_front = pod.console_t + 0.05 + bumper_t
+  sketch side_plan on yz(-4) {
+    knuckle = circle(r: 4, center: [axis_y, axis_z])
+    arm = rect(axis_y + 2 - arm_front, leg_len + 2, center: [(arm_front + axis_y + 2) / 2, axis_z - leg_len / 2 + 1], corner: 1.5)
+  }
+  leg = extrude(side_plan, 8)
+  frame pin_line = place(origin: [5, axis_y, axis_z], z: [1, 0, 0], x: [0, 1, 0])
+  pin_hole = hole(pin_line, at: [0, 0], d: 3.3)
+
+  frame hinge = place(origin: [0, axis_y, axis_z], z: [1, 0, 0], x: [0, 0, -1])
+  frame print_bed = place(leg.start, at: [axis_y, axis_z])
+}

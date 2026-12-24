@@ -1,0 +1,268 @@
+# TV Proximity Dimmer
+
+A small ultrasonic sensor pod that clips onto a docked Nintendo Switch, like a laptop webcam on a
+monitor. When someone stands closer to the TV than a set distance (100 cm by default) for 2 seconds,
+Home Assistant dims the TV. When they step back for 4 seconds, the brightness comes back.
+
+**Hardware:** ESP32-C3 SuperMini + HC-SR04, powered from the Switch dock's USB port.
+**Software:** ESPHome firmware + a Home Assistant script/automation that dims an Android TV over ADB.
+
+עברית: [README.he.md](README.he.md)
+
+<p align="center">
+  <img src="docs/hero.png" width="420" alt="The sensor pod: two ultrasonic eyes in a dark grille ring, hinge and leg below">
+  <img src="docs/dimming.gif" width="420" alt="Simulation: a child walks up to the TV, the screen dims, then comes back">
+</p>
+
+> **Status:** designed and simulated, **not yet printed or tested on the real TV.** See
+> [What is verified and what isn't](#what-is-verified-and-what-isnt) before you build one.
+
+---
+
+## Contents
+
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Bill of materials](#bill-of-materials)
+- [Wiring](#wiring)
+- [Firmware (ESPHome)](#firmware-esphome)
+- [Home Assistant](#home-assistant)
+- [Enclosure](#enclosure)
+- [Printing](#printing)
+- [Assembly](#assembly)
+- [Animations and simulation](#animations-and-simulation)
+- [Power](#power)
+- [What is verified and what isn't](#what-is-verified-and-what-isnt)
+- [Tuning](#tuning)
+
+---
+
+## How it works
+
+```
+ person ──(ultrasound)──> HC-SR04 ──> ESP32-C3 (ESPHome)
+                                         │  distance, every 250 ms
+                                         │  median of 5, then 1 value/s to HA
+                                         │  "too close" = distance < threshold
+                                         │      on after 2 s, off after 4 s
+                                         ▼
+                                   Home Assistant
+                                         │  only while the TV is on
+                                         ▼
+                        Android TV integration (ADB)
+                 settings put system screen_brightness 10   ← dim
+                 settings put system screen_brightness <saved value>   ← restore
+```
+
+The board only senses. All TV control lives in Home Assistant, so the threshold, the timing and the
+dimming method can change without re-flashing.
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `tv-proximity.yaml` | ESPHome firmware |
+| `secrets.example.yaml` | Template for the secrets the firmware expects |
+| `ha/tv-proximity-ha.yaml` | Home Assistant scripts, helper and automation |
+| `model/print/` | **Print files from the current design:** `tv-proximity-clip.3mf` (laid out, with settings), `tv-proximity-clip.step`, and one STL per printed part |
+| `model/renders/` | Renders of the current design: four views, front/back/sides, section |
+| `model/source/` | The parametric source of the current design (3D Builds / Partdown): parts, assembly, Try it and Build it tabs |
+| `enclosure/` | **Earlier OpenSCAD version** of the enclosure (`tv-proximity.scad` + STLs). Kept for reference; its leg is longer than the current design's |
+| `docs/` | Wiring diagram, animations, pictures used in this README |
+
+## Bill of materials
+
+| Qty | Part | Notes |
+|---|---|---|
+| 1 | ESP32-C3 SuperMini | 22.5 × 18 mm, USB-C, blue LED on GPIO8 |
+| 1 | HC-SR04 ultrasonic sensor | 45 × 20 mm PCB, Ø16 mm cans at 26 mm pitch. **5 V part** |
+| 1 | 1 kΩ resistor, 1/4 W | echo divider |
+| 1 | 2 kΩ resistor, 1/4 W | echo divider |
+| 1 | M3 × 25 socket-head screw | hinge pin |
+| 1 | M3 nyloc nut | hinge, sets the leg's friction |
+| 1 | Small self-adhesive rubber bumper, ~10 mm | leg foot, rests on the console's back |
+| — | Thin stranded wire 26–28 AWG, 4 colours, ~15 cm each | |
+| — | Heat-shrink 1.5 mm, ~10 cm | |
+| 1 | Short USB-A → USB-C cable, ~30 cm | dock USB → pod |
+| — | PETG or PLA filament, light grey | pod, lid, leg |
+| — | PETG or PLA filament, dark grey | grille ring |
+| — | Gel super glue (CA) | grille ring |
+
+Tools: 3D printer, soldering iron, wire stripper, 2.5 mm hex key, 5.5 mm spanner or pliers, flush cutters.
+
+## Wiring
+
+![Wiring diagram](docs/wiring.svg)
+
+| HC-SR04 | ESP32-C3 SuperMini | Note |
+|---|---|---|
+| VCC | 5V | USB 5 V from the dock |
+| GND | G | |
+| TRIG | GPIO4 | 3.3 V logic is enough to trigger the HC-SR04 |
+| ECHO | GPIO5 **through 1 kΩ**, with **2 kΩ from GPIO5 to GND** | ECHO swings 5 V; the divider brings it to ≈3.3 V. **The C3 is not 5 V tolerant** |
+| — | GPIO8 | on-board blue LED (active low), lit while someone is too close |
+
+```
+USB (dock) ──> C3 SuperMini USB-C
+C3 5V    ─────> HC-SR04 VCC
+C3 GND   ─────> HC-SR04 GND
+C3 GPIO4 ─────> HC-SR04 TRIG
+HC-SR04 ECHO ─[1k]─┬──> C3 GPIO5
+                   └─[2k]─> GND
+```
+
+Solder the wires straight onto the HC-SR04 pins (bend them back 90°) instead of using Dupont
+connectors: there is only about 6 mm behind the sensor board. Solder the resistors in-line and sleeve
+each joint in heat-shrink.
+
+## Firmware (ESPHome)
+
+`tv-proximity.yaml` targets `esp32-c3-devkitm-1` (variant `esp32c3`, Arduino framework), logging over
+the C3's built-in USB-Serial-JTAG.
+
+1. Copy `secrets.example.yaml` to `secrets.yaml` in your ESPHome folder and fill in your Wi-Fi and a
+   fallback-AP password. `secrets.yaml` is git-ignored.
+2. Compile and flash from the ESPHome Builder add-on in Home Assistant (first flash over USB, later OTA).
+3. Adopt the device in Home Assistant.
+
+What it exposes:
+
+| Entity | Type | What |
+|---|---|---|
+| `מרחק מהטלוויזיה` (distance) | sensor, cm | HC-SR04 every 250 ms, ×100 to cm, median of 5 (sent every 2), averaged to 1 value per second. Timeout 3 m; nothing in range reads as unknown |
+| `סף קרבה` (threshold) | number, 40–250 cm, step 5 | default 100 cm, survives restarts, adjustable from HA |
+| `קרוב מדי לטלוויזיה` (too close) | binary sensor, occupancy | `distance < threshold`; `delayed_on: 2s`, `delayed_off: 4s`. Drives the blue LED |
+| WiFi signal | sensor | every 60 s |
+| Restart | button | diagnostic |
+
+Wi-Fi TX power is set to 15 dB (small USB supply, short distance to the router). If Wi-Fi fails, the
+board opens a fallback AP called `TV-Proximity-Setup` with a captive portal.
+
+## Home Assistant
+
+`ha/tv-proximity-ha.yaml` contains:
+
+- **`script.tv_dim_close`**: reads the TV's current `screen_brightness` over ADB, stores it in
+  `input_text.tv_brightness_before`, then sets brightness to 10.
+- **`script.tv_dim_restore`**: puts the stored value back (255 if nothing valid was stored).
+- **`input_text.tv_brightness_before`**: remembers the brightness from before dimming.
+- **Automation "טלוויזיה - עמעום כשעומדים קרוב"**: the too-close sensor turning `on` runs the dim
+  script and `off` runs the restore. It runs only while the TV's media player is on, playing, paused
+  or idle, and uses `mode: restart` so a quick come-and-go doesn't stack.
+
+Setup:
+
+1. Add the **Android TV** integration (ADB) for the TV and approve the debugging prompt on the TV.
+2. Replace the placeholder entity ids (`media_player.family_room_tv_adb`,
+   `media_player.family_room_tv_tcl`, `binary_sensor.tv_proximity_…`) with your real ones.
+3. Paste the scripts, helper and automation into your configuration, or recreate them in the UI.
+
+## Enclosure
+
+<p align="center"><img src="model/renders/views.png" width="640" alt="Four views of the pod"></p>
+
+A soft-cornered pod in warm light grey that sits on the console's top edge, like a webcam on a monitor:
+
+- **Front:** the two HC-SR04 cans end flush with the face, inside a dark grey grille ring (a separate
+  print, glued in).
+- **Front lip:** hangs 6 mm down over the screen bezel.
+- **Air gap:** the body is raised 5 mm above the console's top so the **Switch's top exhaust vent stays
+  open**. Only a narrow strip of the bridge touches the console.
+- **Back lid:** the ESP32-C3 slides into rails on the lid, components facing the sensor, and its USB-C
+  socket lines up with a slot in the right wall. The lid snaps on with two small ridges, and a fingernail
+  notch on its lower edge lets you pry it off.
+- **Hinged leg:** a slim leg on an M3 screw through three knuckles, with a nyloc nut for friction.
+  It reaches 28 mm below the hinge and rests on the back of the console through a rubber bumper,
+  clearing the dock's back wall.
+
+Main parameters (in `model/source/*.part.txt`, editable in the 3D Builds page):
+
+| Parameter | Default | Range | What |
+|---|---|---|---|
+| `body.console_t` | 14 mm | 12–16 | **Console thickness at the top edge: measure yours** |
+| `body.gap` | 5 mm | 3–8 | Air gap over the top vent |
+| `body.lip_drop` | 6 mm | 3–10 | Front lip drop over the bezel |
+| `body.corner_r` | 8 mm | 5–12 | Pod corner radius |
+| `leg.leg_len` | 28 mm | 15–60 | Leg reach below the hinge |
+| `leg.bumper_t` | 2.5 mm | 1.5–4 | Bumper thickness |
+| `lid.lid_gap` | 0.15 mm | 0.1–0.3 | Clearance round the lid |
+| `lid.snap_h` | 0.5 mm | 0.3–0.6 | Snap ridge height |
+
+<p align="center">
+  <img src="model/renders/front-back.png" width="640" alt="Front, back, right and left views">
+  <br>
+  <img src="model/renders/section.png" width="420" alt="Side section through the middle">
+</p>
+
+## Printing
+
+Files are in `model/print/`. The 3MF is laid out with the parts' settings and colours.
+
+| Part | File | Orientation | Supports |
+|---|---|---|---|
+| Pod | `pod.stl` | face down | small ones under the hinge knuckles only |
+| Lid | `lid.stl` | on its back | none |
+| Leg | `leg.stl` | on its side | none |
+| Grille ring | `grille.stl` | flat | none (print in dark grey) |
+
+PETG or PLA, 0.2 mm layers, 3 walls. **Before printing, measure the docked Switch's thickness across
+its top edge** and set `console_t` to match.
+
+## Assembly
+
+1. **Measure** the docked Switch's thickness across its top edge and set *Console thickness* if it isn't 14 mm.
+2. **Glue the grille ring in:** clean off any stringing, a few dots of gel CA in the front recess, press the ring in flush with the eye holes lined up.
+3. **Wire the sensor to the C3:** bend the HC-SR04 pins back 90°. VCC to 5V, GND to G, TRIG to GPIO4, ECHO to GPIO5 through 1 kΩ with 2 kΩ from GPIO5 to G. Heat-shrink every joint.
+4. **Push the sensor in from behind:** cans through the eye holes, until the board's side edges sit on the two stops. The can tips end flush with the front.
+5. **Slide the C3 into the lid:** components facing the sensor, in from the left along both rails, USB-C at the right.
+6. **Snap the lid on:** tuck the wires between the boards, line the USB-C up with the right-wall slot, press until both ridges click. The lid's fingers hold the sensor on its stops.
+7. **Stick the bumper on the leg:** on the face toward the console, near the foot.
+8. **Fit the leg between the knuckles:** foot pointing down, bumper facing the front.
+9. **Screw the hinge together:** M3 × 25 in from the left through all three knuckles, nyloc nut on the right. Tighten until the leg swings stiffly and stays put.
+10. **Clip it on and plug in:** lip over the front bezel, leg down the back, cable into the dock's USB port.
+
+## Animations and simulation
+
+**Hinge.** The leg swings through its whole range (−2° to 90°) without hitting anything:
+
+<p align="center"><img src="docs/hinge.gif" width="480" alt="The leg swinging on its hinge from 0 to 90 degrees"></p>
+
+**Try it scene.** A simulation of the pod on a docked Switch on a TV sideboard in a living room. A
+child walks up to the TV; about 2 s after he comes inside the 100 cm limit the screen dims, and it
+comes back 4 s after he steps away. The sensor is modelled as seeing 3 m in a 15° beam.
+
+![Try it frames](docs/try-it-strip.png)
+
+The scene was also run with the threshold at 40 cm and at 250 cm. It is an illustration of the
+behaviour, **not a test of the real TV**: the console and dock in it are drawn, with guessed sizes.
+
+## Power
+
+- ESP32-C3 with Wi-Fi: about 80–130 mA at transmit peaks. HC-SR04: about 15 mA. Well within a
+  standard 500 mA USB port.
+- **Not verified:** whether the dock's USB ports stay powered while the Switch is off or asleep. If
+  not, the sensor turns off with the Switch. That is harmless, since the automation runs only while
+  the TV is on, but it means no dimming while watching regular TV without the Switch. A separate USB
+  charger avoids that.
+
+## What is verified and what isn't
+
+| | Status |
+|---|---|
+| Enclosure builds as clean solids; parts don't collide | ✅ checked in CAD |
+| Hinge swings −2° to 90° without hitting anything | ✅ checked in CAD |
+| Leg clears the dock's back wall | ✅ in the simulation, **with guessed dock sizes** |
+| Snap fit of the lid, hinge friction, grille glue gap | ⚠️ sized by hand, **not printed yet** |
+| Console thickness 14 mm | ⚠️ **a guess: measure yours** |
+| Firmware compiles | ⚠️ not compiled yet |
+| HA dims the real TV (`screen_brightness` over ADB) | ❌ **not verified.** On TCL Google TVs the backlight usually belongs to the maker's picture settings, not Android's `screen_brightness`. Fallbacks, in order: a TCL picture setting over ADB, a darker picture mode via the quick menu (ADB key sequence), or pausing playback |
+| Dock USB powered while the Switch sleeps | ❌ not verified |
+
+Have someone qualified check the design before it's used.
+
+## Tuning
+
+- **Threshold:** change *סף קרבה* in Home Assistant (40–250 cm). No re-flash needed.
+- **Timing:** `delayed_on` / `delayed_off` in the firmware's binary sensor.
+- **Dim level:** the `10` in `script.tv_dim_close`.
+- **Fit:** `console_t`, `gap`, `lip_drop`, `leg_len` in the design's parameters.

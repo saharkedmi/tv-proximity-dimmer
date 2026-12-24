@@ -1,0 +1,26 @@
+{"title": "Build it", "about": "Print, wire and assemble the sensor clip", "show": "build", "format": "3.154",
+ "buy": [
+  {"name": "{material} filament, light gray", "parts": ["body.part", "lid.part", "leg.part"], "note": "About {grams as mass}, for: {parts}", "inputs": ["material = PETG or PLA"]},
+  {"name": "{material} filament, dark gray", "parts": ["grille.part"], "note": "About {grams as mass}, for: {parts}", "inputs": ["material = PETG or PLA"]},
+  {"name": "1 kΩ and 2 kΩ resistors, 1/4 W", "note": "One of each, for the echo divider", "count": 1},
+  {"name": "Thin stranded hookup wire, 26–28 AWG", "note": "Four colours, about 15 cm each"},
+  {"name": "Heat-shrink tube, 1.5 mm", "note": "About 10 cm"},
+  {"name": "Short USB-A to USB-C cable", "note": "About 30 cm, from the dock's USB port to the pod"},
+  {"name": "Super glue (CA), gel"}
+ ],
+ "tools": ["3D printer", "Soldering iron and solder", "Wire stripper", "2.5 mm hex key", "5.5 mm spanner or pliers", "Flush cutters"],
+ "inputs": ["12 mm <= body.console_t <= 16 mm", "3 mm <= body.gap <= 8 mm", "15 mm <= leg.leg_len <= 30 mm", "m3_screw.length >= 25 mm"],
+ "before": [
+  {"title": "Measure your Switch's thickness", "note": "Dock the Switch.\nMeasure front to back across its top edge.\nSet Console thickness to that if it isn't {body.console_t as length}."}
+ ],
+ "steps": [
+  {"title": "Glue the grille ring in", "note": "Clean off any stringing first.\nA few dots of gel glue in the front recess.\nPress the ring in flush, eye holes lined up.", "moves": [{"on": "pod", "up": "-y"}, {"add": "grille", "on": "pod", "from": "-y", "glue": true, "by": "press", "with": "hand"}], "do": {"tool": "glue", "on": "grille"}},
+  {"title": "Wire the sensor to the C3", "note": "Bend the HC-SR04 pins back 90°.\nVCC to 5V, GND to G.\nTrig to GPIO4.\nEcho to GPIO5 through 1 kΩ, with 2 kΩ from GPIO5 to G.\nSleeve each joint in heat-shrink.", "show": ["sensor", "board"], "do": {"tool": "soldering_iron", "on": "sensor.header"}},
+  {"title": "Push the sensor in from behind", "note": "Cans go through the eye holes.\nPush until the board's side edges sit on the two stops.\nCan tips end flush with the front.", "moves": [{"on": "pod", "up": "+y"}, {"add": "sensor", "on": "pod", "from": "+y", "with": "hand"}]},
+  {"title": "Slide the C3 into the lid", "note": "Components face the sensor.\nSlide it in from the left side along both rails.\nUSB-C socket ends at the right.", "moves": [{"add": "board", "on": "lid", "from": "-x", "slide": [-22, 0, 0], "with": "hand"}]},
+  {"title": "Snap the lid on", "note": "Tuck the wires in between the boards.\nLine the USB-C socket up with the right-wall slot.\nPress until both ridges click; the four fingers hold the sensor on its stops.\nTo open it again, pry at the slot on the lid's lower edge.", "moves": [{"add": "lid", "on": "pod", "from": "+y", "by": "snap", "with": "hand"}]},
+  {"title": "Stick the bumper on the leg", "note": "On the leg's front face, near its foot.\nThat's the face toward the console.\nThe leg should end above the dock's back wall.", "moves": [{"add": "bumper", "on": "leg", "from": "-y", "with": "hand"}]},
+  {"title": "Fit the leg between the knuckles", "note": "Foot pointing down.\nBumper facing the front.", "moves": [{"add": "leg", "on": "pod", "from": "-z", "with": "hand"}]},
+  {"title": "Screw the hinge together", "note": "Push the screw in from the left through all three knuckles.\nRun the nyloc nut on at the right.\nTighten until the leg swings stiffly and stays put.", "moves": [{"add": "pin", "on": "pod", "from": "-x", "by": "screw", "with": "hex_key"}, {"add": "nut", "on": "pin", "from": "+x", "by": "screw", "with": "wrench"}]},
+  {"title": "Clip it on and plug in", "note": "Lip over the front bezel, leg down the back.\nLeg bumper rests on the console's back.\nPlug the cable into the dock's USB port."}
+ ]}
