@@ -10,7 +10,7 @@ for 5 seconds, Home Assistant dims the TV. When they step back, the picture retu
 עברית: [README.he.md](README.he.md)
 
 <p align="center">
-  <img src="docs/hero.png" width="420" alt="The sensor pod: two ultrasonic eyes in a dark grille ring, hinge and leg below">
+  <img src="docs/hero.png" width="420" alt="The sensor pod: two ultrasonic eyes in a dark grille ring, lip, leg and lock pin below">
   <img src="docs/dimming.gif" width="420" alt="Simulation: a child walks up to the TV, the screen dims, then comes back">
 </p>
 
@@ -78,13 +78,11 @@ dimming method can change without re-flashing.
 | 1 | HC-SR04 ultrasonic sensor | 45 × 20 mm PCB, Ø16 mm cans at 26 mm pitch. **5 V part** |
 | 1 | 1 kΩ resistor, 1/4 W | echo divider |
 | 1 | 2 kΩ resistor, 1/4 W | echo divider |
-| 1 | M3 × 25 socket-head screw | hinge pin |
-| 1 | M3 nyloc nut | hinge, sets the leg's friction |
 | 1 | Small self-adhesive rubber bumper, ~10 mm | leg foot, rests on the console's back |
 | — | Thin stranded wire 26–28 AWG, 4 colours, ~15 cm each | |
 | — | Heat-shrink 1.5 mm, ~10 cm | |
 | 1 | Short USB-A → USB-C cable, ~30 cm | dock USB → pod |
-| — | PETG or PLA filament, light grey | pod, lid, leg |
+| — | PETG or PLA filament, light grey | pod, lid, leg, lock pin |
 | — | PETG or PLA filament, dark grey | grille ring |
 | — | Gel super glue (CA) | grille ring |
 
@@ -199,9 +197,10 @@ A soft-cornered pod in warm light grey that sits on the console's top edge, like
 - **Back lid:** the ESP32-C3 slides into rails on the lid, components facing the sensor, and its USB-C
   socket lines up with a slot in the right wall. The lid snaps on with two small ridges, and a fingernail
   notch on its lower edge lets you pry it off.
-- **Hinged leg:** a slim leg on an M3 screw through three knuckles, with a nyloc nut for friction.
-  It reaches 28 mm below the hinge and rests on the back of the console through a rubber bumper,
-  clearing the dock's back wall.
+- **Rear leg:** a short leg that reaches 14 mm below its pin and rests on the back of the console through
+  a rubber bumper. A square heel on its top meets the pod's underside, so it can't swing back.
+- **Lock pin:** a printed push-in pin with a split tip holds the leg; no screw or nut. It fits the same
+  3.3 mm holes as the earlier M3 screw, so an already printed pod needs only a new leg and pin.
 
 Main parameters (in `model/source/*.part.txt`, editable in the 3D Builds page):
 
@@ -211,8 +210,11 @@ Main parameters (in `model/source/*.part.txt`, editable in the 3D Builds page):
 | `body.gap` | 5 mm | 3–8 | Air gap over the top vent |
 | `body.lip_drop` | 6 mm | 3–10 | Front lip drop over the bezel |
 | `body.corner_r` | 8 mm | 5–12 | Pod corner radius |
-| `leg.leg_len` | 28 mm | 15–60 | Leg reach below the hinge |
+| `leg.leg_len` | 14 mm | 13–30 | Leg reach below the pin |
 | `leg.bumper_t` | 2.5 mm | 1.5–4 | Bumper thickness |
+| `leg.heel_gap` | 0.3 mm | 0.1–0.8 | Heel play under the pod |
+| `lock_pin.pin_d` | 2.9 mm | 2.7–3.1 | Pin diameter |
+| `lock_pin.barb_d` | 3.8 mm | 3.6–4 | Barb diameter: larger holds harder |
 | `lid.lid_gap` | 0.15 mm | 0.1–0.3 | Clearance round the lid |
 | `lid.snap_h` | 0.5 mm | 0.3–0.6 | Snap ridge height |
 
@@ -225,12 +227,14 @@ Main parameters (in `model/source/*.part.txt`, editable in the 3D Builds page):
 ## Printing
 
 Files are in `model/print/`. The 3MF is laid out with the parts' settings and colours.
+Already printed the first version? Print only `leg.3mf` and `lock_pin.3mf`.
 
 | Part | File | Orientation | Supports |
 |---|---|---|---|
 | Pod | `pod.stl` | face down | small ones under the hinge knuckles only |
 | Lid | `lid.stl` | on its back | none |
 | Leg | `leg.stl` | on its side | none |
+| Lock pin | `lock_pin.stl` | lying on its flat side | none (PETG, 100% infill) |
 | Grille ring | `grille.stl` | flat | none (print in dark grey) |
 
 PETG or PLA, 0.2 mm layers, 3 walls. **Before printing, measure the docked Switch's thickness across
@@ -245,19 +249,15 @@ its top edge** and set `console_t` to match.
 5. **Slide the C3 into the lid:** components facing the sensor, in from the left along both rails, USB-C at the right.
 6. **Snap the lid on:** tuck the wires between the boards, line the USB-C up with the right-wall slot, press until both ridges click. The lid's fingers hold the sensor on its stops.
 7. **Stick the bumper on the leg:** on the face toward the console, near the foot.
-8. **Fit the leg between the knuckles:** foot pointing down, bumper facing the front.
-9. **Screw the hinge together:** M3 × 25 in from the left through all three knuckles, nyloc nut on the right. Tighten until the leg swings stiffly and stays put.
+8. **Fit the leg between the knuckles:** foot pointing down, bumper facing the front, square heel up under the pod.
+9. **Push the lock pin in:** line the three holes up and push it in from the left, slit end first, until the tip clicks out at the right. To take it out, pinch the tip and push it back.
 10. **Clip it on and plug in:** lip over the front bezel, leg down the back, cable into the dock's USB port.
 
 ## Animations and simulation
 
-**Hinge.** The leg swings through its whole range (−2° to 90°) without hitting anything:
-
-<p align="center"><img src="docs/hinge.gif" width="480" alt="The leg swinging on its hinge from 0 to 90 degrees"></p>
-
 **Try it scene.** A simulation of the pod on a docked Switch on a TV sideboard in a living room. A
 child walks up to the TV; after he comes inside the 100 cm limit the screen dims, and it comes back
-after he steps away (the clip still shows the first version's slower timing). The sensor is modelled as seeing 3 m in a 15° beam.
+after he steps away (the clip still shows the first version's slower timing and longer leg). The sensor is modelled as seeing 3 m in a 15° beam.
 
 ![Try it frames](docs/try-it-strip.png)
 
@@ -278,9 +278,9 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 | | Status |
 |---|---|
 | Enclosure builds as clean solids; parts don't collide | ✅ checked in CAD |
-| Hinge swings −2° to 90° without hitting anything | ✅ checked in CAD |
-| Leg clears the dock's back wall | ✅ in the simulation, **with guessed dock sizes** |
-| Snap fit of the lid, hinge friction, grille glue gap | ✅ printed and mounted on the Switch |
+| Lock pin fits the pod's holes | ✅ printed and fitted |
+| Leg clears the dock's back wall | ✅ the longer first leg did in the simulation, **with guessed dock sizes** |
+| Snap fit of the lid, grille glue gap | ✅ printed and mounted on the Switch |
 | Console thickness 14 mm | ⚠️ **a guess: measure yours** |
 | Firmware compiles and runs on the C3 | ✅ ESPHome 2026.12.2, flashed over USB |
 | Distance readings | ✅ steady against a wall at about 206 cm (within ~1 cm). Distance not checked against a tape measure yet |

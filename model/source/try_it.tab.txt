@@ -3,7 +3,7 @@
  "floor": {"material": "floorboards", "z": "top - 650"},
  "place": {"sky": "evening", "walls": {"x": [-2600, 2600], "y": [-4300, 430], "high": 2600, "material": "plaster", "color": "#e4ded3"}},
  "design": {"fixed": true},
- "joints": {"swing": {"friction": "0.05 N·m", "start": 90, "sound": "plain"}},
+ "joints": {"swing": {"friction": "0.005 N·m", "sound": "plain"}},
  "props": {
   "stand": {"model": "sideboard", "at": [0, 430, "top - 650"], "material": "walnut", "fixed": true},
   "console": {"fixed": true, "at": [0, "pod.console_t / 2", -51], "shapes": [
@@ -25,7 +25,6 @@
   "sofa": {"model": "sofa", "at": [0, -3500, "top - 650"], "turn": [0, 0, 180]},
   "shelf": {"model": "bookcase", "at": [-2600, -1000, "top - 650"], "turn": [0, 0, 90]}},
  "actors": {"kid": {"model": "boy", "at": [700, -2700, "top - 650"], "facing": 110}},
- "grips": {"leg": {"kind": "pinch", "at": [0, "pod.console_t + 5", -36], "from": [0, 1, 0], "thumb": [1, 0, 0]}},
  "sliders": [{"name": "Too close", "id": "limit", "range": ["40 cm", "250 cm"], "value": "100 cm", "step": "10 cm", "shownAs": "length (cm)", "on": "pod"}],
  "electronics": {
   "sensors": {"gap": {"distance": ["design", 0, "pod.ymin - 1", "pod.gap + 15"], "toward": [0, -1, 0], "beam": 15, "reach": 3000}},
@@ -37,7 +36,6 @@
   {"title": "Too close", "seconds": 22, "inputs": ["13 mm <= pod.console_t <= 15 mm"],
    "readouts": [{"name": "Distance", "signal": "gap", "shownAs": "length (cm)"}],
    "steps": [
-    {"t": 0.6, "for": 1.4, "drive": "swing", "to": 0, "grip": "leg", "most": "5 N"},
     {"t": 2.6, "for": 2.2, "camera": {"from": [28, 7], "at": [0, -1300, "top + 300"], "span": 4600}},
     {"t": 5, "for": 3.5, "actor": "kid", "to": [0, -550, "top - 650"], "facing": 90, "button": "Walk up to the TV"},
     {"t": 13, "for": 3.5, "actor": "kid", "to": [700, -2700, "top - 650"], "facing": -90, "button": "Step back"}]}]}

@@ -6,8 +6,7 @@ assembly "TV proximity sensor clip for Switch" {
   use sensor = part("hc_sr04.part")
   use board = part("c3.part")
   use leg = part("leg.part")
-  use pin = part("m3_screw.part")
-  use nut = part("m3_nut.part")
+  use pin = part("lock_pin.part")
   use bumper = part("bumper.part")
 
   joint grille_glued = fixed(pod.home, grille.home, same_way: true)
@@ -15,12 +14,9 @@ assembly "TV proximity sensor clip for Switch" {
   joint sensor_seated = fixed(pod.home, sensor.home, same_way: true)
   joint board_slid = fixed(pod.home, board.home, same_way: true)
   joint pin_in = fixed(pod.home, pin.home, same_way: true)
-  joint nut_on = fixed(pod.home, nut.home, same_way: true)
-  // why: 0 deg is upright, bumper on the console's back; positive folds it back
-  joint swing = revolute(pod.hinge, leg.hinge, same_way: true, limit: -2..90 deg, at: 0 deg)
+  // why: 0 deg is upright, bumper on the console's back; the heel stops it a few degrees back
+  joint swing = revolute(pod.hinge, leg.hinge, same_way: true, limit: -2..3 deg, at: 0 deg)
   joint bumper_stuck = fixed(leg.hinge, bumper.hinge, same_way: true)
-  fit threads = threaded(pin, nut)
-  pose folded = [swing: 90 deg]
 
   check no_collisions()
 }

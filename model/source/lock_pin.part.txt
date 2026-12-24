@@ -1,0 +1,49 @@
+partdown 2
+part "Lock pin" {
+  material "PETG"
+  color "#4a4642"
+  made by print(walls: 4, infill: 100)
+  or made by print(walls: 4, infill: 100), material "PLA"
+
+  use pod = part("body.part")
+  let axis_y = pod.console_t + 5
+  let axis_z = pod.gap - 6
+  // why: fits the 3.3 mm holes of a pod that is already printed
+  param pin_d: length = 2.9 in 2.7..3.1 "Pin diameter"
+  param barb_d: length = 3.8 in 3.6..4 "Barb diameter"
+  // why: flat top and bottom, so it prints lying down with its layers along the pin
+  let flat = 2.5
+
+  sketch head_plan on yz(-12.7) {
+    head = circle(d: 6.5, center: [axis_y, axis_z]) & rect(8, 6, center: [axis_y, axis_z + 3 - flat / 2])
+  }
+  head = extrude(head_plan, 2)
+  sketch shank_plan on yz(-11) {
+    shank = circle(d: pin_d, center: [axis_y, axis_z]) & rect(8, flat, center: [axis_y, axis_z])
+  }
+  shank = extrude(shank_plan, 15.2)
+  // why: the slit half is a touch fuller, so it springs against the right knuckle's hole
+  sketch spring_plan on yz(4) {
+    spring = circle(d: 3.3, center: [axis_y, axis_z]) & rect(8, flat, center: [axis_y, axis_z])
+  }
+  spring = extrude(spring_plan, 7)
+
+  // the barbs snap out behind the right knuckle and keep the pin in
+  sketch barb_plan on xy(axis_z) {
+    barb = polygon([[10.7, axis_y], [10.7, axis_y + barb_d / 2], [11.3, axis_y + barb_d / 2], [14, axis_y + 1.1], [14, axis_y]])
+  }
+  barb = revolve(barb_plan, axis: x, at: axis_y)
+  // why: flattens the barbs like the shank, to print without supports and pass the hole
+  sketch top_plan on xy(axis_z + 5) { top = rect(5, 8, center: [13.2, axis_y]) }
+  top_flat = cut(top_plan, depth: 5 - flat / 2)
+  sketch under_plan on xy(axis_z - flat / 2) { under = rect(5, 8, center: [13.2, axis_y]) }
+  under_flat = cut(under_plan, depth: 4)
+  // lets the two halves squeeze together on the way in
+  sketch slit_plan on xy(axis_z + 3) {
+    slit = slot(from: [0.5, axis_y], to: [18, axis_y], width: 1.1)
+  }
+  slit = cut(slit_plan, depth: 6)
+
+  frame home = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(origin: [0, axis_y, axis_z - flat / 2], z: [0, 0, -1], x: [1, 0, 0])
+}
