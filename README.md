@@ -14,8 +14,8 @@ Home Assistant dims the TV. When they step back for 4 seconds, the brightness co
   <img src="docs/dimming.gif" width="420" alt="Simulation: a child walks up to the TV, the screen dims, then comes back">
 </p>
 
-> **Status:** sensor and firmware run on the bench; the enclosure is **not printed yet** and dimming is **not
-> tested on the real TV.** See
+> **Status:** the sensor, the firmware and the dimming work end to end on a real TV (TCL 75C7K). The enclosure
+> is **not printed yet.** See
 > [What is verified and what isn't](#what-is-verified-and-what-isnt) before you build one.
 
 ---
@@ -51,8 +51,8 @@ Home Assistant dims the TV. When they step back for 4 seconds, the brightness co
                                          │  only while the TV is on
                                          ▼
                         Android TV integration (ADB)
-                 settings put system screen_brightness 10   ← dim
-                 settings put system screen_brightness <saved value>   ← restore
+                 service call tcl_tv_display 100 … 0        ← dim
+                 service call tcl_tv_display 100 … <saved>  ← restore
 ```
 
 The board only senses. All TV control lives in Home Assistant, so the threshold, the timing and the
@@ -146,19 +146,32 @@ board opens a fallback AP called `TV-Proximity-Setup` with a captive portal.
 
 `ha/tv-proximity-ha.yaml` contains:
 
-- **`script.tv_dim_close`**: reads the TV's current `screen_brightness` over ADB, stores it in
-  `input_text.tv_brightness_before`, then sets brightness to 10.
-- **`script.tv_dim_restore`**: puts the stored value back (255 if nothing valid was stored).
-- **`input_text.tv_brightness_before`**: remembers the brightness from before dimming.
-- **Automation "טלוויזיה - עמעום כשעומדים קרוב"**: the too-close sensor turning `on` runs the dim
-  script and `off` runs the restore. It runs only while the TV's media player is on, playing, paused
-  or idle, and uses `mode: restart` so a quick come-and-go doesn't stack.
+- **`script.tv_dim_close`**: reads the TV's current backlight over ADB, stores it in
+  `input_text.tv_backlight_before`, then sets the backlight to 0 without saving it on the TV.
+- **`script.tv_dim_restore`**: puts the stored level back, only if the screen is still dimmed.
+- **`input_text.tv_backlight_before`**: remembers the backlight level from before dimming.
+- **Automation "טלוויזיה - עמעום כשעומדים קרוב"**: too-close turning `on` dims, turning `off` restores,
+  and so does the sensor dropping off the network for a minute. It runs only while the TV is on.
+
+### How the dimming works on TCL
+
+Android's `screen_brightness` and the `picture_backlight` / `backlight_level` settings accept new values on
+this TV, but the picture does not change. The real backlight sits behind TCL's own display service:
+
+```
+service call tcl_tv_display 101                          read the level (hex, second word)
+service call tcl_tv_display 100 i32 0 i32 LEVEL i32 0    set it, 0-100, without saving
+```
+
+These numbers were read from `com.tcl.tv.display.jar` on a TCL 75C7K (Android 14). **Check them on any other
+model, and again after a TV firmware update:** a wrong number calls a different display function. For other
+brands, replace the two commands in the scripts.
 
 Setup:
 
 1. Add the **Android TV** integration (ADB) for the TV and approve the debugging prompt on the TV.
-2. Replace the placeholder entity ids (`media_player.family_room_tv_adb`,
-   `media_player.family_room_tv_tcl`, `binary_sensor.tv_proximity_…`) with your real ones.
+2. Match the entity ids to yours: `media_player.family_room_tv_adb` (the ADB entity),
+   `media_player.family_room_tv_tcl` (shows whether the TV is on) and `binary_sensor.tv_proximity_too_close`.
 3. Paste the scripts, helper and automation into your configuration, or recreate them in the UI.
 
 ## Enclosure
@@ -262,7 +275,7 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 | Distance readings | ✅ steady against a wall at about 206 cm (within ~1 cm). Distance not checked against a tape measure yet |
 | Too-close logic: on after 2 s, off after 4 s | ✅ on the board, by moving the threshold past the measured distance |
 | Detecting a real person in front of the TV | ⚠️ not tested yet |
-| HA dims the real TV (`screen_brightness` over ADB) | ❌ **not verified.** On TCL Google TVs the backlight usually belongs to the maker's picture settings, not Android's `screen_brightness`. Fallbacks, in order: a TCL picture setting over ADB, a darker picture mode via the quick menu (ADB key sequence), or pausing playback |
+| HA dims and restores the real TV | ✅ TCL 75C7K, from the live sensor, by moving the threshold |
 | Dock USB powered while the Switch sleeps | ❌ not verified |
 
 Have someone qualified check the design before it's used.
@@ -271,5 +284,5 @@ Have someone qualified check the design before it's used.
 
 - **Threshold:** change *סף קרבה* in Home Assistant (40–250 cm). No re-flash needed.
 - **Timing:** `delayed_on` / `delayed_off` in the firmware's binary sensor.
-- **Dim level:** the `10` in `script.tv_dim_close`.
+- **Dim level:** the middle number of the `100 i32 0 i32 0 i32 0` command in `script.tv_dim_close` (0-100).
 - **Fit:** `console_t`, `gap`, `lip_drop`, `leg_len` in the design's parameters.

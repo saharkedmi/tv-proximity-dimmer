@@ -1,78 +1,93 @@
-# Home Assistant side of the TV proximity dimmer.
-# Paste the scripts into scripts.yaml and the automation into automations.yaml (or create them in the UI).
+# Home Assistant side of the TV proximity dimmer. Tested on a TCL 75C7K (Google TV, Android 14).
 #
-# The dim/restore method is NOT verified yet on the TCL 75C7K (see README "Dimming the TV").
-# Both scripts go through the Android TV (ADB) integration: media_player.family_room_tv_adb is a
-# placeholder name for the entity that integration will create.
+# Android's own screen_brightness does NOT move this TV's backlight. TCL's display service does:
+#   service call tcl_tv_display 101                       -> reads the backlight (hex, second word)
+#   service call tcl_tv_display 100 i32 0 i32 LEVEL i32 0 -> sets it (current picture mode, 0-100,
+#                                                            last 0 = apply without saving)
+# The call numbers come from this TV's own com.tcl.tv.display.jar. On another model or after a TV
+# firmware update, check them before use: a wrong number calls a different display function.
+#
+# Needs the Android TV (ADB) integration. media_player.family_room_tv_adb is its entity;
+# media_player.family_room_tv_tcl is any entity that shows whether the TV is on.
+
+input_text:
+  tv_backlight_before:
+    name: tv_backlight_before
+    max: 8
 
 script:
   tv_dim_close:
     alias: "טלוויזיה - עמעום (מישהו קרוב)"
     mode: single
     sequence:
-      # Remember the current value so restore puts back exactly what the family had.
       - action: androidtv.adb_command
-        target:
-          entity_id: media_player.family_room_tv_adb
-        data:
-          command: "settings get system screen_brightness"
+        target: {entity_id: media_player.family_room_tv_adb}
+        data: {command: "service call tcl_tv_display 101"}
+      - variables:
+          now_level: >-
+            {{ (state_attr('media_player.family_room_tv_adb', 'adb_response') or '')
+               | regex_findall('00000000 ([0-9a-f]{8})') | first | default('ffffffff') | int(-1, 16) }}
+      # Already dark, or no valid answer: leave the saved level alone.
+      - condition: template
+        value_template: "{{ 0 < now_level | int(-1) <= 100 }}"
       - action: input_text.set_value
-        target:
-          entity_id: input_text.tv_brightness_before
-        data:
-          value: "{{ state_attr('media_player.family_room_tv_adb', 'adb_response') | default('', true) | trim }}"
+        target: {entity_id: input_text.tv_backlight_before}
+        data: {value: "{{ now_level }}"}
       - action: androidtv.adb_command
-        target:
-          entity_id: media_player.family_room_tv_adb
-        data:
-          command: "settings put system screen_brightness 10"
+        target: {entity_id: media_player.family_room_tv_adb}
+        data: {command: "service call tcl_tv_display 100 i32 0 i32 0 i32 0"}
 
   tv_dim_restore:
     alias: "טלוויזיה - החזרת בהירות"
     mode: single
     sequence:
-      - variables:
-          before: "{{ states('input_text.tv_brightness_before') }}"
       - action: androidtv.adb_command
-        target:
-          entity_id: media_player.family_room_tv_adb
-        data:
-          command: "settings put system screen_brightness {{ before if before | int(-1) >= 0 else 255 }}"
-
-input_text:
-  tv_brightness_before:
-    name: "בהירות טלוויזיה לפני עמעום"
-    max: 8
+        target: {entity_id: media_player.family_room_tv_adb}
+        data: {command: "service call tcl_tv_display 101"}
+      - variables:
+          now_level: >-
+            {{ (state_attr('media_player.family_room_tv_adb', 'adb_response') or '')
+               | regex_findall('00000000 ([0-9a-f]{8})') | first | default('ffffffff') | int(-1, 16) }}
+          before: "{{ states('input_text.tv_backlight_before') | int(20) }}"
+      # Only undo our own dimming, not a level someone picked in the meantime.
+      - condition: template
+        value_template: "{{ 0 <= now_level | int(-1) <= 1 }}"
+      - action: androidtv.adb_command
+        target: {entity_id: media_player.family_room_tv_adb}
+        data: {command: "service call tcl_tv_display 100 i32 0 i32 {{ [[before | int(20), 1] | max, 100] | min }} i32 0"}
 
 automation:
   - id: "1797000000003"
     alias: "טלוויזיה - עמעום כשעומדים קרוב"
     description: >-
-      חיישן הקרבה (ESP32-C3 + HC-SR04 על תחנת העגינה) מזהה מישהו קרוב מהסף שנקבע במכשיר
-      למשך 2 שניות: המסך מתעמעם. מתרחקים ל-4 שניות: הבהירות חוזרת.
-    mode: restart
+      חיישן הקרבה מזהה מישהו קרוב מהסף ל-2 שניות: המסך מתעמעם.
+      מתרחקים ל-4 שניות, או שהחיישן מתנתק לדקה: הבהירות חוזרת.
+    mode: queued
+    max: 5
     triggers:
       - trigger: state
-        entity_id: binary_sensor.tv_proximity_qrvb_mdy_ltlvvyzyh   # rename to the real entity id after adoption
+        entity_id: binary_sensor.tv_proximity_too_close
+        from: "off"
         to: "on"
         id: close
       - trigger: state
-        entity_id: binary_sensor.tv_proximity_qrvb_mdy_ltlvvyzyh
+        entity_id: binary_sensor.tv_proximity_too_close
         to: "off"
         id: away
+      - trigger: state
+        entity_id: binary_sensor.tv_proximity_too_close
+        to: unavailable
+        for: {minutes: 1}
+        id: away
     conditions:
-      - condition: state
-        entity_id: media_player.family_room_tv_tcl
-        state: ["on", "playing", "paused", "idle"]
+      - condition: not
+        conditions:
+          - condition: state
+            entity_id: media_player.family_room_tv_tcl
+            state: ["off", standby, unavailable, unknown]
     actions:
       - choose:
-          - conditions:
-              - condition: trigger
-                id: close
-            sequence:
-              - action: script.tv_dim_close
-          - conditions:
-              - condition: trigger
-                id: away
-            sequence:
-              - action: script.tv_dim_restore
+          - conditions: [{condition: trigger, id: close}]
+            sequence: [{action: script.tv_dim_close}]
+          - conditions: [{condition: trigger, id: away}]
+            sequence: [{action: script.tv_dim_restore}]
