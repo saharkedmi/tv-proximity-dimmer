@@ -268,9 +268,10 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 
 - ESP32-C3 with Wi-Fi: about 80–130 mA at transmit peaks. HC-SR04: about 15 mA. Well within a
   standard 500 mA USB port.
-- **Not verified:** whether the dock's USB ports stay powered while the Switch is off or asleep. If
-  not, the sensor turns off with the Switch. That is harmless, since the automation runs only while
-  the TV is on, but it means no dimming while watching regular TV without the Switch. A separate USB
+- The dock's USB port keeps powering the sensor while the Switch is asleep, so dimming also works when
+  watching regular TV (checked in use).
+- **Not verified:** whether the port stays powered when the Switch is fully off. If not, the sensor turns
+  off with it. That does no harm, but there is no dimming until the Switch is back on. A separate USB
   charger avoids that.
 
 ## What is verified and what isn't
@@ -287,7 +288,8 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 | Reaction time from the board's report to the TV | ✅ 0.1-0.2 s both ways, measured on the TV |
 | Detecting a real person in front of the TV | ✅ from about 35 cm to 2.6 m |
 | HA dims and restores the real TV | ✅ TCL 75C7K, from the live sensor, by moving the threshold |
-| Dock USB powered while the Switch sleeps | ❌ not verified |
+| Sensor keeps working while the Switch sleeps (dock USB) | ✅ checked in use |
+| Dock USB powered while the Switch is fully off | ❌ not verified |
 
 Have someone qualified check the design before it's used.
 
