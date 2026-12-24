@@ -14,7 +14,8 @@ Home Assistant dims the TV. When they step back for 4 seconds, the brightness co
   <img src="docs/dimming.gif" width="420" alt="Simulation: a child walks up to the TV, the screen dims, then comes back">
 </p>
 
-> **Status:** designed and simulated, **not yet printed or tested on the real TV.** See
+> **Status:** sensor and firmware run on the bench; the enclosure is **not printed yet** and dimming is **not
+> tested on the real TV.** See
 > [What is verified and what isn't](#what-is-verified-and-what-isnt) before you build one.
 
 ---
@@ -110,6 +111,9 @@ C3 GPIO4 ─────> HC-SR04 TRIG
 HC-SR04 ECHO ─[1k]─┬──> C3 GPIO5
                    └─[2k]─> GND
 ```
+
+**Power the HC-SR04 from 5V.** The one tested here gave no echo at all from 3.3 V and worked at once from
+5 V. Modules marked HC-SR04P (3–5.5 V) can run from 3V3, and then need no divider.
 
 Solder the wires straight onto the HC-SR04 pins (bend them back 90°) instead of using Dupont
 connectors: there is only about 6 mm behind the sensor board. Solder the resistors in-line and sleeve
@@ -254,7 +258,10 @@ behaviour, **not a test of the real TV**: the console and dock in it are drawn, 
 | Leg clears the dock's back wall | ✅ in the simulation, **with guessed dock sizes** |
 | Snap fit of the lid, hinge friction, grille glue gap | ⚠️ sized by hand, **not printed yet** |
 | Console thickness 14 mm | ⚠️ **a guess: measure yours** |
-| Firmware compiles | ⚠️ not compiled yet |
+| Firmware compiles and runs on the C3 | ✅ ESPHome 2026.12.2, flashed over USB |
+| Distance readings | ✅ steady against a wall at about 206 cm (within ~1 cm). Distance not checked against a tape measure yet |
+| Too-close logic: on after 2 s, off after 4 s | ✅ on the board, by moving the threshold past the measured distance |
+| Detecting a real person in front of the TV | ⚠️ not tested yet |
 | HA dims the real TV (`screen_brightness` over ADB) | ❌ **not verified.** On TCL Google TVs the backlight usually belongs to the maker's picture settings, not Android's `screen_brightness`. Fallbacks, in order: a TCL picture setting over ADB, a darker picture mode via the quick menu (ADB key sequence), or pausing playback |
 | Dock USB powered while the Switch sleeps | ❌ not verified |
 

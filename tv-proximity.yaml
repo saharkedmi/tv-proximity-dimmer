@@ -46,7 +46,7 @@ sensor:
     trigger_pin: GPIO4
     echo_pin: GPIO5
     update_interval: 250ms
-    timeout: 3.0         # meters; nothing within 3 m reads as NaN (HC-SR04 is reliable to ~3 m)
+    timeout: 3.0m        # nothing within 3 m reads as NaN (HC-SR04 is reliable to ~3 m)
     pulse_time: 10us
     unit_of_measurement: cm
     accuracy_decimals: 0
